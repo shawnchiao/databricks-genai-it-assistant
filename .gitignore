@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.databrickscfg
+.databricks/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+.venv/
+mlruns/

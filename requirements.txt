@@ -1,0 +1,13 @@
+# Notebook/deployment dependency reference; see docs/setup.md for per-notebook installs.
+# Exact versions from the walkthrough where specified; this is not a tested lockfile.
+pypdf
+databricks-sdk
+databricks-ai-search
+databricks-openai
+databricks-langchain
+langchain==1.2.10
+langgraph==1.0.10
+langgraph-prebuilt==1.0.8
+mlflow[databricks]>=3.14.0
+databricks-agents
+unitycatalog-langchain[databricks]
