@@ -1,10 +1,18 @@
 # Databricks GenAI IT Assistant
 
-An end-to-end learning proof of concept on Azure Databricks combining structured ticket lookup, document retrieval and agentic tool calling. The agent was deployed through Model Serving and invoked successfully from an independent API client notebook.
+I built and deployed an IT support agent on Azure Databricks. It combines a ticket lookup in Delta Lake with a search across IT guides, then answers with a source the reader can check. This proof of concept uses fictional tickets and guides.
 
-## What it does
+**[Six-page walkthrough (PDF, 2 MB)](docs/it-assistant-walkthrough.pdf)** · [Architecture](#architecture) · [Execution evidence](#execution-evidence) · [Latency breakdown](#performance-investigation) · [Setup](docs/setup.md)
 
-Given a question such as *“What is ticket 1001 about, and how can I troubleshoot the issue?”*, the agent can look up the ticket in a Delta table, retrieve relevant passages from internal IT guides and generate a response with source references. The dataset contains fictional support tickets and training documents.
+## One request, end to end
+
+> What is ticket 1001 about, and how can I troubleshoot the issue?
+
+1. A Unity Catalog function found the resolved VPN ticket. The agent used the issue description to search the guides with Mosaic AI Vector Search.
+2. An independent notebook called the Model Serving endpoint and received the ticket status, troubleshooting steps and a reference to the VPN Setup Guide. [See the response](docs/screenshots/07_api_response.png).
+3. The MLflow trace revealed where the time went. The ticket lookup alone took **19.24 of 22.47 seconds** in that run. The document search took 0.52 seconds.
+
+The evaluation covered three cases, including a missing ticket. [View the results and limitations](#4-mlflow-evaluation).
 
 ## Architecture
 
@@ -24,7 +32,7 @@ flowchart TD
     A -. traces .-> M[MLflow evaluation and tracing]
 ```
 
-Unity Catalog governs the tables, volume, function, search index and registered agent model. The notebook pipeline was designed to run with two dependent Lakeflow Job tasks; model serving is a separate deployment lifecycle. The original job is no longer visible in the workspace, so no job-run screenshot is included.
+Unity Catalog governs the tables, volume, function, search index and registered agent model. The data pipeline has two dependent Lakeflow Job tasks. Model Serving has a separate deployment lifecycle. The [evidence notes](docs/evidence.md) explain which runs are documented.
 
 ## Implementation
 
@@ -65,14 +73,14 @@ A successful deployed-agent trace shows three model calls, a ticket lookup and a
 
 ![MLflow evaluation run](docs/screenshots/05_mlflow_evaluation.png)
 
-The V2 evaluation screenshot shows three test cases, 100% Correctness and zero errors. The original notebook also reported the following aggregate results for both prompt variants:
+The V2 screenshot shows all three cases passing the Correctness check with zero errors. The original notebook reported these aggregate scores.
 
 | Metric | V1 | V2 |
 | --- | ---: | ---: |
 | Correctness | 100% | 100% |
 | Relevance to Query | 100% | 100% |
 
-The three cases cover an existing ticket, a VPN procedure and a missing ticket. These results are a smoke test, not evidence of general production accuracy or a statistically meaningful improvement. The screenshot directly shows V2 Correctness; the remaining aggregate scores are reported from the original notebook output.
+The three cases cover an existing ticket, a VPN procedure and a missing ticket. This small smoke test cannot establish production accuracy or distinguish between the prompts. The screenshot shows V2 Correctness. The other scores come from the original notebook output.
 
 ### 5. Model Serving deployment
 
@@ -103,9 +111,9 @@ An independent notebook invokes the deployed endpoint via `DatabricksOpenAI`. Th
 
 The ticket lookup accounted for approximately **85.6%** of the traced execution time. The model and document retrieval calls were comparatively fast in this request.
 
-The remote Unity Catalog function execution path and serverless compute/session initialization were considered possible causes; the root cause was not confirmed. A follow-up investigation would compare repeated warm and cold calls and inspect available query execution timings. For latency-sensitive operational point lookups, PostgreSQL or Lakebase could be considered instead of querying Delta Lake directly.
+Remote function execution and serverless session startup are possible contributors. I have yet to isolate the cause. A follow-up investigation would compare repeated warm and cold calls and inspect available query execution timings. For latency-sensitive operational point lookups, PostgreSQL or Lakebase could be considered instead of querying Delta Lake directly.
 
-This is a single observed trace, not a latency benchmark. The screenshot confirms the measured bottleneck, not its cause.
+The timings describe a single request. A latency benchmark would need repeated runs.
 
 See [execution evidence notes](docs/evidence.md) for the evidence inventory and scope.
 
